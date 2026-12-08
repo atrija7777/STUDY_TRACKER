@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study Schedule Tracker</title>
+<meta name="claude:search" content="A study schedule tracker with sign-in. Each month shows a clickable checklist card per date, editable tasks and timetable, multiple schedules, a month and year switcher, and a report card of weekly and monthly progress. Looks like a colourful planner or habit tracker.">
+<style>
+:root{--bg:#f4f8fd;--fg:#16324f;--card:#fff;--bd:#bcd6f0;--ac:#1f5f9e;--hd:#dcecfb;--ok:#d9f5e1;--okb:#4caf72;--mut:#5d7690;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b29;--fg:#e4eefa;--card:#172636;--bd:#2c4560;--ac:#6fb1ee;--hd:#1d3550;--ok:#173a28;--okb:#4caf72;--mut:#93abc4}}
+:root[data-theme="dark"]{--bg:#0f1b29;--fg:#e4eefa;--card:#172636;--bd:#2c4560;--ac:#6fb1ee;--hd:#1d3550;--ok:#173a28;--okb:#4caf72;--mut:#93abc4}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--ac);color:#fff}
+header h1{margin:0;font-size:20px}.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+select,input,button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 9px}
+header select,header input{color:#fff;background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.5)}header option{color:#000}
+header input{width:84px}button{cursor:pointer}button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
+nav{display:flex;gap:6px;padding:10px 16px 0}nav button{border-radius:8px 8px 0 0;border-bottom:0}nav button.on{background:var(--ac);color:#fff}
+main{padding:14px 16px 30px;max-width:1100px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+.card h4{margin:0;padding:6px 9px;background:var(--hd);font-size:14px}
+.card label{display:flex;gap:7px;align-items:center;padding:3px 9px;font-size:13px;cursor:pointer}
+.card.full{background:var(--ok);border-color:var(--okb)}.card.today{outline:3px solid #f5a623}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:6px;margin:5px 0;align-items:center}.row input{flex:1;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;text-align:center}
+.stat b{display:block;font-size:26px;color:var(--ac)}.mut{color:var(--mut);font-size:13px}
+.bar{height:14px;background:var(--hd);border-radius:7px;overflow:hidden}.bar i{display:block;height:100%;background:var(--okb)}
+table{border-collapse:collapse;width:100%}td{padding:4px 8px;border-bottom:1px solid var(--bd);font-size:14px}
+#auth{max-width:340px;margin:60px auto;padding:0 16px}#auth input{width:100%;margin:6px 0}
+.err{color:#d33;font-size:13px;min-height:18px}.hrs{padding:4px 9px 8px;font-size:12px}.hrs input{width:46px;padding:3px 5px}
+</style></head><body>
+<div id="app"></div>
+<script>
+const mem={};
+const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return mem[k]||null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){mem[k]=v}}};
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const e=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const h=s=>{let x=5381;for(const c of s)x=(x*33)^c.charCodeAt(0);return(x>>>0).toString(36)};
+const uid=()=>Math.random().toString(36).slice(2,8);
+const p2=n=>String(n).padStart(2,'0');
+const now=new Date();let U=null,D=null,view='tracker',Y=now.getFullYear(),M=now.getMonth(),err='';
+const todayK=`${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())}`;
+const key=d=>`${Y}-${p2(M+1)}-${p2(d)}`;
+function defSch(){return{id:uid(),name:'Daily Study Routine',tasks:['Mock Test – 1','GK','Math','English','Bank (Math)','Bank (Reasoning)'].map(t=>({id:uid(),t})),
+tt:[['7:00 – 8:00 AM','Mock Test – 1'],['8:00 – 9:30 AM','General Knowledge (GK)'],['9:30 – 10:15 AM','Mathematics'],['10:15 – 12:00 PM','English'],['12:00 – 3:00 PM','Break: lunch, rest, light walk'],['3:30 – 5:30 PM','Bank – Mathematics'],['5:30 – 6:00 PM','Short break'],['6:00 – 7:00 PM','Bank – Mock Test – 2'],['7:00 – 9:30 PM','Bank – Reasoning']]}}
+let tk=null,nameU='',board=[],tmr=null;
+const api=async(a,x={})=>{const r=await fetch('/api/app',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({a,t:tk,...x})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.e||'Server error');return j};
+function pub(){const s=A(),by={};for(const k in D.done){const q=k.split('|');(by[q[0]]=by[q[0]]||new Set()).add(q[1])}
+ return{f:Object.keys(by).filter(d=>s.tasks.length&&s.tasks.every(t=>by[d].has(t.id))),hr:D.hrs}}
+const save=()=>{clearTimeout(tmr);tmr=setTimeout(()=>api('save',{d:D,p:pub()}).catch(()=>{}),600)};
+async function loadBoard(){try{board=(await api('board')).b}catch(e){}if(view=='cmp')render()}
+const A=()=>D.sch.find(s=>s.id===D.act)||D.sch[0];
+function login(r){U=r.u;nameU=r.n;tk=r.t;ls.set('st_tok',{t:r.t,u:r.u,n:r.n});ls.set('st_seen',1);D=r.d;if(!D){const s=defSch();D={sch:[s],act:s.id,done:{},hrs:{}}}D.hrs=D.hrs||{};view='tracker';render();save();loadBoard()}
+function render(){
+ if(!U){$a();return}
+ const s=A();
+ document.getElementById('app').innerHTML=`<header><h1>📚 Study Tracker</h1><div class=ctl>
+ <select id=mo>${MN.map((m,i)=>`<option value=${i} ${i==M?'selected':''}>${m}</option>`).join('')}</select>
+ <select id=yr>${Array.from({length:31},(_,i)=>2015+i).map(y=>`<option ${y==Y?'selected':''}>${y}</option>`).join('')}</select>
+ <span class=mut style="color:#fff">${e(nameU||U)}</span><button id=out>Sign out</button></div></header>
+ <nav>${[['tracker','Tracker'],['sched','Schedules'],['report','Report card'],['cmp','Compare']].map(([v,l])=>`<button data-v=${v} class="${view==v?'on':''}">${l}</button>`).join('')}</nav>
+ <main>${view=='tracker'?tracker(s):view=='sched'?sched(s):view=='cmp'?cmp():report(s)}</main>`;
+}
+let amode=ls.get('st_seen')?'in':'up';
+function $a(){const up=amode=='up';document.getElementById('app').innerHTML=`<div id=auth><h2>📚 Study Tracker</h2><p class=mut>${up?'Create your account to get started.':'Welcome back! Sign in to open your tracker.'}</p>
+${up?'<input id=nm placeholder="Full name" autocomplete=name><input id=ph type=tel placeholder="Phone number" autocomplete=tel>':''}
+<input id=un placeholder="Username" autocomplete=username><input id=pw type=password placeholder="Password (4+ characters)" autocomplete=${up?'new-password':'current-password'}>
+<div class=err id=er>${e(err)}</div><div class=row><button class=p id=go style="flex:1">${up?'Create account':'Sign in'}</button></div>
+<p class=mut>${up?'Already have an account?':'New here?'} <a href=# id=sw>${up?'Sign in':'Create account'}</a></p>
+<p class=mut>Accounts and progress are saved in this browser only.</p></div>`}
+function tracker(s){
+ const n=new Date(Y,M+1,0).getDate();
+ let g='';for(let d=1;d<=n;d++){const k=key(d),c=s.tasks.filter(t=>D.done[k+'|'+t.id]).length,full=s.tasks.length&&c==s.tasks.length;
+ g+=`<div class="card ${full?'full':''} ${k==todayK?'today':''}"><h4>${new Date(Y,M,d).toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</h4>${s.tasks.map(t=>`<label><input type=checkbox data-k="${k}|${t.id}" ${D.done[k+'|'+t.id]?'checked':''}>${e(t.t)}</label>`).join('')}<div class=hrs>⏱ <input type=number min=0 max=24 data-hr=h data-d="${k}" value="${Math.floor((D.hrs[k]||0)/60)||''}" placeholder=0> h <input type=number min=0 max=59 data-hr=m data-d="${k}" value="${(D.hrs[k]||0)%60||''}" placeholder=0> m</div></div>`}
+ return`<div class=box><div class=row><b>Schedule:</b><select id=act>${D.sch.map(x=>`<option value=${x.id} ${x.id==s.id?'selected':''}>${e(x.name)}</option>`).join('')}</select></div>
+ <details><summary>Daily timetable</summary><table>${s.tt.map(r=>`<tr><td><b>${e(r[0])}</b></td><td>${e(r[1])}</td></tr>`).join('')}</table></details></div>
+ <div class=grid>${g}</div>`}
+function sched(s){
+ return`<div class=box><div class=row><select id=act>${D.sch.map(x=>`<option value=${x.id} ${x.id==s.id?'selected':''}>${e(x.name)}</option>`).join('')}</select>
+ <button class=p data-a=newS>+ New schedule</button><button data-a=delS>Delete</button></div>
+ <div class=row><input data-f=name value="${e(s.name)}" placeholder="Schedule name"></div></div>
+ <div class=box><b>Checklist items (shown on every date)</b>${s.tasks.map((t,i)=>`<div class=row><input data-f=task data-i=${i} value="${e(t.t)}"><button data-a=delTask data-i=${i}>✕</button></div>`).join('')}
+ <button data-a=addTask>+ Add item</button></div>
+ <div class=box><b>Daily timetable</b>${s.tt.map((r,i)=>`<div class=row><input data-f=tt0 data-i=${i} value="${e(r[0])}" style="flex:.6"><input data-f=tt1 data-i=${i} value="${e(r[1])}"><button data-a=delRow data-i=${i}>✕</button></div>`).join('')}
+ <button data-a=addRow>+ Add row</button></div>`}
+function report(s){
+ const n=new Date(Y,M+1,0).getDate(),T=s.tasks.length;
+ const el=(Y==now.getFullYear()&&M==now.getMonth())?now.getDate():(new Date(Y,M,1)<now?n:0);
+ const st=[];for(let d=1;d<=n;d++){const k=key(d),c=s.tasks.filter(t=>D.done[k+'|'+t.id]).length;st.push({d,c,full:T>0&&c==T})}
+ const full=st.filter(x=>x.full&&x.d<=el).length,tasks=st.filter(x=>x.d<=el).reduce((a,x)=>a+x.c,0),pc=(a,b)=>b?Math.round(a/b*100):0;
+ let streak=0;for(let d=el;d>=1&&st[d-1].full;d--)streak++;
+ const wk=[];let cur=null;for(const x of st){const dow=(new Date(Y,M,x.d).getDay()+6)%7;if(!cur||dow==0){cur={a:x.d,b:x.d,full:0,el:0};wk.push(cur)}cur.b=x.d;if(x.d<=el){cur.el++;if(x.full)cur.full++}}
+ const bar=(a,b)=>`<div class=bar><i style="width:${pc(a,b)}%"></i></div>`;
+ return`<div class=stats><div class=stat><b>${full}/${el}</b>days target completed in ${MN[M]}</div><div class=stat><b>${pc(full,el)}%</b>monthly success rate</div>
+ <div class=stat><b>${pc(tasks,el*T)}%</b>checklist items done</div><div class=stat><b>${streak}</b>day streak</div></div>
+ <div class=box><b>${e(s.name)} – ${MN[M]} ${Y}</b><div style="margin:8px 0">${bar(full,el)}</div><p class=mut>A day counts as complete when every checklist item is ticked.</p></div>
+ <div class=box><b>Weekly report (Mon–Sun)</b>${wk.map((w,i)=>`<div style="margin:10px 0"><div class=row style="justify-content:space-between"><span>Week ${i+1} · ${w.a}–${w.b} ${MN[M].slice(0,3)}</span><span>${w.full}/${w.el} days · ${pc(w.full,w.el)}%</span></div>${bar(w.full,w.el)}</div>`).join('')}</div>`}
+function cmp(){
+ const n=new Date(Y,M+1,0).getDate(),el=(Y==now.getFullYear()&&M==now.getMonth())?now.getDate():(new Date(Y,M,1)<now?n:0);
+ if(!board.length)return'<div class=box>Loading…</div>';
+ const bd=board.map(b=>b.u==U?{...b,...pub(),n:nameU}:b),hm=m=>Math.floor(m/60)+'h '+p2(m%60)+'m';
+ const tab=(title,a,z)=>{const days=Math.max(0,Math.min(z,el)-a+1);
+  const rows=bd.map(b=>{let f=0,m=0;for(let d=a;d<=Math.min(z,el);d++){const k=key(d);if((b.f||[]).includes(k))f++;m+=(b.hr||{})[k]||0}return{b,f,m}}).sort((x,y)=>y.f-x.f||y.m-x.m);
+  const win=days&&rows[0].f+rows[0].m>0&&!(rows[1]&&rows[1].f==rows[0].f&&rows[1].m==rows[0].m)?rows[0]:null;
+  return`<div class=box><b>${title}</b><div style="overflow-x:auto;margin-top:6px"><table><tr class=mut><td></td><td>Name</td><td>Days done</td><td>Total hours</td><td>Avg / day</td></tr>${rows.map((r,i)=>`<tr ${r===win?'style="background:var(--ok)"':''}><td>${r===win?'🏆':i+1}</td><td>${e(r.b.n)}${r.b.u==U?' (you)':''}</td><td>${r.f}/${days}</td><td>${hm(r.m)}</td><td>${days?hm(Math.round(r.m/days)):'–'}</td></tr>`).join('')}</table></div></div>`};
+ const W=[];let s0=1;for(let d=1;d<=n;d++){if((new Date(Y,M,d).getDay()+6)%7==6||d==n){W.push([s0,d]);s0=d+1}}
+ return`<p class=mut>Winner = most days with the full target done; a tie goes to more study hours. Avg / day counts days passed so far.</p>`+tab(`${MN[M]} ${Y} – monthly`,1,n)+W.map((w,i)=>tab(`Week ${i+1} · ${w[0]}–${w[1]} ${MN[M].slice(0,3)}`,w[0],w[1])).join('')}
+document.addEventListener('click',ev=>{
+ const t=ev.target;if(!(t instanceof HTMLElement))return;const s=U&&A();
+ if(t.id=='sw'){ev.preventDefault();amode=amode=='up'?'in':'up';err='';return $a()}
+ if(t.id=='go'){const g=i=>{const x=document.getElementById(i);return x?x.value.trim():''},u=g('un').toLowerCase(),p=document.getElementById('pw').value,er=m=>{document.getElementById('er').textContent=m};
+  const up=amode=='up',nm=g('nm'),ph=g('ph');
+  if(up){if(!nm)return er('Please enter your name.');if(!/^[+\d][\d\s-]{6,15}$/.test(ph))return er('Please enter a valid phone number.');if(!/^[a-z0-9_.]{3,}$/.test(u))return er('Username: 3+ letters, numbers, . or _');if(p.length<4)return er('Password must be 4+ characters.')}
+  else if(!u||!p)return er('Enter your username and password.');
+  er('Please wait…');t.disabled=true;
+  api(up?'signup':'login',{u,p,n:nm,ph}).then(login).catch(x=>{er(x.message);t.disabled=false})}
+ if(t.id=='out'){U=null;tk=null;ls.set('st_tok',null);return render()}
+ if(t.dataset.v){view=t.dataset.v;if(view=='cmp')loadBoard();return render()}
+ const a=t.dataset.a,i=+t.dataset.i;if(!a)return;
+ if(a=='newS'){const n=defSch();n.name='New schedule';D.sch.push(n);D.act=n.id}
+ if(a=='delS'){if(D.sch.length<2)return;D.sch=D.sch.filter(x=>x.id!=s.id);D.act=D.sch[0].id}
+ if(a=='addTask')s.tasks.push({id:uid(),t:'New item'});
+ if(a=='delTask')s.tasks.splice(i,1);
+ if(a=='addRow')s.tt.push(['Time','Activity']);
+ if(a=='delRow')s.tt.splice(i,1);
+ save();render()});
+document.addEventListener('change',ev=>{
+ const t=ev.target;if(!U)return;
+ if(t.dataset.hr){const c=t.parentNode.querySelectorAll('input'),m=Math.min(1440,(+c[0].value||0)*60+(+c[1].value||0));c[0].value=Math.floor(m/60)||'';c[1].value=m%60||'';if(m)D.hrs[t.dataset.d]=m;else delete D.hrs[t.dataset.d];save();return}
+ if(t.dataset.k){if(t.checked)D.done[t.dataset.k]=1;else delete D.done[t.dataset.k];save();return render()}
+ if(t.id=='act'){D.act=t.value;save();return render()}
+ if(t.id=='mo'){M=+t.value;return render()}
+ if(t.id=='yr'){const v=+t.value;if(v>1999&&v<2101){Y=v;render()}}});
+document.addEventListener('input',ev=>{
+ const t=ev.target,f=t.dataset&&t.dataset.f;if(!f||!U)return;const s=A(),i=+t.dataset.i;
+ if(f=='name')s.name=t.value;if(f=='task')s.tasks[i].t=t.value;if(f=='tt0')s.tt[i][0]=t.value;if(f=='tt1')s.tt[i][1]=t.value;save()});
+document.addEventListener('keydown',ev=>{if(ev.key=='Enter'&&ev.target.closest&&ev.target.closest('#auth')){const b=document.getElementById('go');b&&b.click()}});
+const sv=ls.get('st_tok');
+if(sv&&sv.t){tk=sv.t;api('load').then(r=>login({u:sv.u,n:sv.n,t:sv.t,d:r.d})).catch(()=>render())}else render();
+</script></body></html>
