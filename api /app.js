@@ -13,7 +13,11 @@ const E = (res, code, e) => res.status(code).json({ e });
 const DATE = /^\d{4}-\d\d-\d\d$/;
 
 module.exports = async (req, res) => {
-  if (req.method !== 'POST') return E(res, 405, 'POST only');
+  if (req.method !== 'POST') {
+    let ping = 'skipped';
+    try { if (URL && TOK) ping = await R(['PING']); } catch (e) { ping = 'error: ' + String(e.message || e).slice(0, 150); }
+    return res.status(200).json({ api: 'running', hasUrl: !!URL, hasToken: !!TOK, ping });
+  }
   if (!URL || !TOK) return E(res, 500, 'Database not connected yet');
   try {
     const b = typeof req.body === 'string' ? J(req.body) || {} : req.body || {};
@@ -63,3 +67,5 @@ module.exports = async (req, res) => {
     return E(res, 500, 'Server error: ' + String(e && e.message || e).slice(0, 150));
   }
 };
+
+  
